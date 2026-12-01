@@ -201,9 +201,17 @@ function Register() {
 }
 function Field({ label, children }) { return <label className="field"><span>{label}</span>{children}</label> }
 function HtmlEditor({ name, initialValue = '', placeholder }) {
-  const editor = useRef(null), hidden = useRef(null), picker = useRef(null)
+  const editor = useRef(null), picker = useRef(null)
   const [uploading, setUploading] = useState(false), [error, setError] = useState('')
-  const format = (command, value) => { editor.current?.focus(); document.execCommand(command, false, value); if (hidden.current) hidden.current.value = editor.current?.innerHTML || '' }
+  // Read the editor when the form builds its FormData; the old synced hidden input reached the server empty.
+  useEffect(() => {
+    const form = editor.current?.closest('form')
+    if (!form) return
+    const add = (e) => e.formData.set(name, editor.current?.innerHTML || '')
+    form.addEventListener('formdata', add)
+    return () => form.removeEventListener('formdata', add)
+  }, [name])
+  const format = (command, value) => { editor.current?.focus(); document.execCommand(command, false, value) }
   async function upload(file) {
     if (!file || !file.type.startsWith('image/')) return
     setUploading(true); setError('')
@@ -214,10 +222,9 @@ function HtmlEditor({ name, initialValue = '', placeholder }) {
       if (!src) throw new Error('서버가 올바른 이미지 주소를 반환하지 않았습니다.')
       editor.current?.focus()
       document.execCommand('insertHTML', false, `<img src="${escapeAttribute(src)}" alt="${escapeAttribute(file.name)}">`)
-      if (hidden.current) hidden.current.value = editor.current?.innerHTML || ''
     } catch (e) { setError(`이미지를 올리지 못했어요: ${e.message}`) } finally { setUploading(false); if (picker.current) picker.current.value = '' }
   }
-  return <div className="rich-editor-wrap"><div className="editor-toolbar"><button type="button" onClick={() => format('bold') } aria-label="굵게"><b>B</b></button><button type="button" onClick={() => format('italic')} aria-label="기울임"><i>I</i></button><button type="button" onClick={() => format('insertUnorderedList')} aria-label="목록">• 목록</button><button type="button" onClick={() => format('formatBlock', 'blockquote')} aria-label="인용">인용</button><button type="button" onClick={() => picker.current?.click()} disabled={uploading}>{uploading ? '이미지 업로드 중…' : '이미지 추가'}</button><input ref={picker} className="file-picker" type="file" accept="image/jpeg,image/png,image/gif,image/webp" onChange={e => upload(e.target.files?.[0])} /></div><div ref={editor} className="rich-editor" contentEditable role="textbox" aria-multiline="true" data-placeholder={placeholder} suppressContentEditableWarning dangerouslySetInnerHTML={{ __html: safeHtml(initialValue) }} onInput={e => { if (hidden.current) hidden.current.value = e.currentTarget.innerHTML }} /><input ref={hidden} type="hidden" name={name} defaultValue={initialValue} />{error && <small className="form-error">{error}</small>}</div>
+  return <div className="rich-editor-wrap"><div className="editor-toolbar"><button type="button" onClick={() => format('bold') } aria-label="굵게"><b>B</b></button><button type="button" onClick={() => format('italic')} aria-label="기울임"><i>I</i></button><button type="button" onClick={() => format('insertUnorderedList')} aria-label="목록">• 목록</button><button type="button" onClick={() => format('formatBlock', 'blockquote')} aria-label="인용">인용</button><button type="button" onClick={() => picker.current?.click()} disabled={uploading}>{uploading ? '이미지 업로드 중…' : '이미지 추가'}</button><input ref={picker} className="file-picker" type="file" accept="image/jpeg,image/png,image/gif,image/webp" onChange={e => upload(e.target.files?.[0])} /></div><div ref={editor} className="rich-editor" contentEditable role="textbox" aria-multiline="true" data-placeholder={placeholder} suppressContentEditableWarning dangerouslySetInnerHTML={{ __html: safeHtml(initialValue) }} />{error && <small className="form-error">{error}</small>}</div>
 }
 function Dashboard({ auth, go }) {
   const links = auth.role === 'admin' ? [['가게 목록', '모든 점빵을 관리해요', '🏪', '/stores'], ['이벤트 관리', '전체 이벤트를 살펴봐요', '🎉', '/events'], ['회원 승인', '가입과 가게 권한을 관리해요', '👋', '/users']] : [['내 점빵', '내 가게 정보를 관리해요', '🏪', '/my-stores'], ['내 이벤트', '가게 이벤트를 관리해요', '🎉', '/my-events']]
