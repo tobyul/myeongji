@@ -235,7 +235,7 @@ function StoreList({ admin = false, go }) {
   const [rows, setRows] = useState([]), [error, setError] = useState(''), [loading, setLoading] = useState(true)
   const load = useCallback(() => { setLoading(true); api(admin ? '/api/storesAll' : '/api/my/stores').then(setRows).catch(e => setError(e.message)).finally(() => setLoading(false)) }, [admin])
   useEffect(load, [load])
-  return <><PageTitle eyebrow={admin ? 'ADMIN / STORES' : 'MY STORES'} title={admin ? '가게 관리' : '내 점빵'} text="가게 정보를 확인하고 수정할 수 있어요." action={admin && <button className="button primary" onClick={() => go('/store/new')}>＋ 점빵 등록</button>} />{error ? <div className="empty error">{error}</div> : loading ? <div className="empty">불러오는 중…</div> : !rows.length ? <div className="empty">등록된 가게가 없어요.</div> : <div className="table-wrap"><table><thead><tr><th>가게명</th><th>분야</th><th>운영자</th>{admin && <th>공개</th>}<th></th></tr></thead><tbody>{rows.map(s => <tr key={s._id}><td><b>{s.name}</b></td><td>{s.category}</td><td>{s.nickname}</td>{admin && <td>{s.isUsed}</td>}<td><button className="button quiet small" onClick={() => go(`/store/${s._id}`)}>수정 ↗</button></td></tr>)}</tbody></table></div>}</>
+  return <><PageTitle eyebrow={admin ? 'ADMIN / STORES' : 'MY STORES'} title={admin ? '가게 관리' : '내 점빵'} text="가게 정보를 확인하고 수정할 수 있어요." action={admin && <button className="button primary" onClick={() => go('/store/new')}>＋ 점빵 등록</button>} />{error ? <div className="empty error">{error}</div> : loading ? <div className="empty">불러오는 중…</div> : !rows.length ? <div className="empty">{admin ? '등록된 가게가 없어요.' : '아직 연결된 가게가 없어요. 관리자 승인 때 가게가 연결돼요.'}</div> : <div className="table-wrap"><table><thead><tr><th>가게명</th><th>분야</th><th>운영자</th>{admin && <th>공개</th>}<th></th></tr></thead><tbody>{rows.map(s => <tr key={s._id}><td><b>{s.name}</b></td><td>{s.category}</td><td>{s.nickname}</td>{admin && <td>{s.isUsed}</td>}<td><button className="button quiet small" onClick={() => go(`/store/${s._id}`)}>수정 ↗</button></td></tr>)}</tbody></table></div>}</>
 }
 function EventList({ admin = false, go }) {
   const [rows, setRows] = useState([]), [error, setError] = useState(''), [loading, setLoading] = useState(true)
@@ -244,12 +244,29 @@ function EventList({ admin = false, go }) {
   return <><PageTitle eyebrow={admin ? 'ADMIN / EVENTS' : 'MY EVENTS'} title={admin ? '이벤트 관리' : '내 이벤트'} text="이웃과 나눌 행사와 혜택을 관리해요." action={<button className="button primary" onClick={() => go('/event/new')}>＋ 이벤트 등록</button>} />{error ? <div className="empty error">{error}</div> : loading ? <div className="empty">불러오는 중…</div> : !rows.length ? <div className="empty">등록된 이벤트가 없어요.</div> : <div className="table-wrap"><table><thead><tr><th>가게</th><th>기간</th><th>상태</th><th></th></tr></thead><tbody>{rows.map(e => <tr key={e.event_id}><td><b>{e.store_name || `가게 #${e.store_id}`}</b></td><td>{date(e.start_date)} — {date(e.end_date)}</td><td><span className="status">{e.event_status || '등록됨'}</span></td><td><button className="button quiet small" onClick={() => go(`/event/${e.event_id}`)}>수정 ↗</button></td></tr>)}</tbody></table></div>}</>
 }
 function Users({ notify }) {
-  const [rows, setRows] = useState([]), [error, setError] = useState('')
-  // Block body: useEffect(load) must not get a Promise back, React would call it as cleanup on unmount and crash.
-  const load = useCallback(() => { api('/api/admin/users/all').then(setRows).catch(e => setError(e.message)) }, [])
-  useEffect(load, [load])
-  async function setStatus(id, status) { try { await api(`/api/admin/users/${id}/approve`, { method: 'POST', body: JSON.stringify({ status }) }); notify('회원 상태를 변경했어요.'); load() } catch (e) { notify(e.message) } }
-  return <><PageTitle eyebrow="ADMIN / MEMBERS" title="회원 관리" text="가입 신청을 확인하고 회원 상태를 관리해요." />{error ? <div className="empty error">{error}</div> : <div className="table-wrap"><table><thead><tr><th>아이디</th><th>소개</th><th>상태</th><th>가입일</th><th>처리</th></tr></thead><tbody>{rows.map(u => <tr key={u.id}><td><b>{u.username}</b></td><td>{u.intro}</td><td><span className="status">{u.status}</span></td><td>{date(u.created_at)}</td><td className="button-row"><button className="button quiet small" onClick={() => setStatus(u.id, 'approved')}>승인</button><button className="button quiet small" onClick={() => setStatus(u.id, 'rejected')}>반려</button><button className="button quiet small" onClick={() => setStatus(u.id, 'suspended')}>정지</button></td></tr>)}</tbody></table></div>}</>
+  const [rows, setRows] = useState([]), [stores, setStores] = useState([]), [links, setLinks] = useState({}), [error, setError] = useState('')
+  const load = useCallback(async () => {
+    try {
+      const users = await api('/api/admin/users/all')
+      // shortcut: one request per member, fine for tens of members; add a joined list API if it grows to hundreds.
+      const linked = await Promise.all(users.map(u => api(`/api/admin/users/${u.id}/stores`)))
+      setRows(users); setLinks(Object.fromEntries(users.map((u, i) => [u.id, linked[i]])))
+    } catch (e) { setError(e.message) }
+  }, [])
+  // Block body: useEffect must not get a Promise back, React would call it as cleanup on unmount and crash.
+  useEffect(() => { load() }, [load])
+  useEffect(() => { api('/api/storesAll').then(setStores).catch(e => setError(e.message)) }, [])
+  const storeName = (id) => stores.find(s => s._id === id)?.name || `가게 #${id}`
+  const link = (id, storeId, mode) => api(`/api/admin/users/${id}/stores`, { method: 'POST', body: JSON.stringify({ store_id: storeId, mode }) })
+  const setStatus = (id, status) => api(`/api/admin/users/${id}/approve`, { method: 'POST', body: JSON.stringify({ status }) })
+  async function run(task, message) { try { await task(); notify(message); load() } catch (e) { notify(e.message) } }
+  function approve(u, form) {
+    const storeId = Number(new FormData(form).get('store_id'))
+    if (!storeId && (u.status === 'approved' || !links[u.id]?.length)) { notify('연결할 가게를 골라 주세요.'); return }
+    // Link before approving: if approval fails the member is still pending and cannot log in.
+    run(async () => { if (storeId) await link(u.id, storeId, 'add'); await setStatus(u.id, 'approved') }, '가게를 연결하고 승인했어요.')
+  }
+  return <><PageTitle eyebrow="ADMIN / MEMBERS" title="회원 관리" text="가게를 연결해서 승인하면 사장님이 가게와 이벤트를 관리할 수 있어요." />{error ? <div className="empty error">{error}</div> : <div className="table-wrap"><table><thead><tr><th>아이디</th><th>소개</th><th>상태</th><th>가입일</th><th>연결된 가게</th><th>처리</th></tr></thead><tbody>{rows.map(u => <tr key={u.id}><td><b>{u.username}</b></td><td>{u.intro}</td><td><span className="status">{u.status}</span></td><td>{date(u.created_at)}</td><td>{(links[u.id] || []).map(sid => <span className="status" key={sid}>{storeName(sid)} <button type="button" className="button quiet small" aria-label={`${storeName(sid)} 연결 해제`} onClick={() => run(() => link(u.id, sid, 'remove'), '가게 연결을 해제했어요.')}>×</button></span>)}</td><td><form className="button-row" onSubmit={e => e.preventDefault()}><select name="store_id" defaultValue="" aria-label="연결할 가게"><option value="">가게 선택</option>{stores.filter(s => !links[u.id]?.includes(s._id)).map(s => <option key={s._id} value={s._id}>{s.name}</option>)}</select><button type="button" className="button quiet small" onClick={e => approve(u, e.currentTarget.form)}>{u.status === 'approved' ? '가게 연결' : '승인'}</button><button type="button" className="button quiet small" onClick={() => run(() => setStatus(u.id, 'rejected'), '회원 상태를 변경했어요.')}>반려</button><button type="button" className="button quiet small" onClick={() => run(() => setStatus(u.id, 'suspended'), '회원 상태를 변경했어요.')}>정지</button></form></td></tr>)}</tbody></table></div>}</>
 }
 function StoreForm({ route, auth, go, notify }) {
   const id = route === '/store/new' ? null : route.split('/')[2]
