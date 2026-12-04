@@ -28,9 +28,10 @@ export async function api(path, options = {}) {
   return body
 }
 
-export function safeHtml(input = '') {
+// ?? '': the API sends null for empty fields, and String(null) would show the word "null".
+export function safeHtml(input) {
   const allowed = new Set(['P', 'DIV', 'BR', 'HR', 'STRONG', 'B', 'EM', 'I', 'U', 'S', 'BLOCKQUOTE', 'UL', 'OL', 'LI', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'A', 'IMG', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TH', 'TD', 'SPAN', 'PRE', 'CODE'])
-  const doc = new DOMParser().parseFromString(String(input), 'text/html')
+  const doc = new DOMParser().parseFromString(String(input ?? ''), 'text/html')
   const clean = (node) => {
     const fragment = document.createDocumentFragment()
     for (const child of node.childNodes) {
