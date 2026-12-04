@@ -64,6 +64,7 @@ function App() {
     if (!auth.token) return <Login go={go} notify={notify} onLogin={() => setAuth(readAuth())} />
     if (['/stores', '/events', '/users'].includes(route) && auth.role !== 'admin') return <Dashboard auth={auth} go={go} />
     if (route === '/dashboard') return <Dashboard auth={auth} go={go} />
+    if (route === '/password') return <PasswordForm go={go} notify={notify} />
     if (route === '/stores') return <StoreList admin go={go} />
     if (route === '/my-stores') return <StoreList go={go} />
     if (route === '/events') return <EventList admin go={go} />
@@ -232,13 +233,23 @@ function Dashboard({ auth, go }) {
   const [hidden, setHidden] = useState([])
   // Notice only: if the list fails to load, the dashboard still works without it.
   useEffect(() => { if (auth.role !== 'admin') api('/api/my/stores').then(rows => setHidden(rows.filter(s => s.isUsed === 'N'))).catch(() => {}) }, [auth.role])
-  const links = auth.role === 'admin' ? [['가게 목록', '모든 점빵을 관리해요', '🏪', '/stores'], ['이벤트 관리', '전체 이벤트를 살펴봐요', '🎉', '/events'], ['회원 승인', '가입과 가게 권한을 관리해요', '👋', '/users']] : [['내 점빵', '내 가게 정보를 관리해요', '🏪', '/my-stores'], ['내 이벤트', '가게 이벤트를 관리해요', '🎉', '/my-events']]
+  const links = auth.role === 'admin' ? [['가게 목록', '모든 점빵을 관리해요', '🏪', '/stores'], ['이벤트 관리', '전체 이벤트를 살펴봐요', '🎉', '/events'], ['회원 승인', '가입과 가게 권한을 관리해요', '👋', '/users'], ['비밀번호 변경', '로그인 비밀번호를 바꿔요', '🔑', '/password']] : [['내 점빵', '내 가게 정보를 관리해요', '🏪', '/my-stores'], ['내 이벤트', '가게 이벤트를 관리해요', '🎉', '/my-events'], ['비밀번호 변경', '로그인 비밀번호를 바꿔요', '🔑', '/password']]
   return <><PageTitle eyebrow="MY NEIGHBORHOOD" title={`${auth.username || '이웃'}님, 반가워요`} text="이웃점빵 운영 메뉴를 선택해 주세요." />{hidden.length > 0 && <button type="button" className="notice-banner" onClick={() => go('/my-stores')}><b>숨김 처리된 가게가 있어요</b><span>{hidden.map(s => s.name).join(', ')}: 관리자가 비공개로 설정해 손님 화면에 보이지 않아요. 관리자에게 문의해 주세요.</span><i>↗</i></button>}<div className="dashboard-grid">{links.map(([t,d,i,path]) => <button className="dashboard-card" key={path} onClick={() => go(path)}><span>{i}</span><b>{t}</b><small>{d}</small><i>↗</i></button>)}</div></>
 }
 // shortcut: filters the already-loaded list in the browser, fine for a few thousand rows; move to a server query if lists grow past that.
 const matches = (q, ...fields) => !q.trim() || fields.some(v => String(v ?? '').replace(/<[^>]*>/g, ' ').toLowerCase().includes(q.trim().toLowerCase()))
 function SearchBox({ value, onChange, placeholder, count }) {
   return <div className="list-search"><input type="search" value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} aria-label={placeholder} />{value.trim() && <small>{count ? `${count}건` : '검색 결과가 없어요.'}</small>}</div>
+}
+function PasswordForm({ go, notify }) {
+  const [error, setError] = useState(''), [busy, setBusy] = useState(false)
+  async function submit(e) {
+    e.preventDefault(); setError(''); const d = new FormData(e.currentTarget)
+    if (d.get('next') !== d.get('confirm')) { setError('새 비밀번호가 서로 일치하지 않습니다.'); return }
+    setBusy(true)
+    try { await api('/api/auth/password', { method: 'POST', body: JSON.stringify({ current: d.get('current'), next: d.get('next') }) }); notify('비밀번호를 변경했어요.'); go('/dashboard') } catch (err) { setError(err.message) } finally { setBusy(false) }
+  }
+  return <div className="form-page"><div className="form-card"><span className="eyebrow">ACCOUNT</span><h1>비밀번호 변경</h1><p className="muted">임시 비밀번호를 받으셨다면 꼭 새 비밀번호로 바꿔 주세요.</p><form onSubmit={submit}><Field label="현재 비밀번호"><input name="current" type="password" autoComplete="current-password" required /></Field><Field label="새 비밀번호 (10자 이상)"><input name="next" type="password" minLength="10" maxLength="128" autoComplete="new-password" required /></Field><Field label="새 비밀번호 확인"><input name="confirm" type="password" autoComplete="new-password" required /></Field>{error && <p className="form-error">{error}</p>}<button className="button primary wide" disabled={busy}>{busy ? '변경 중…' : '비밀번호 변경'}</button></form></div></div>
 }
 function StoreList({ admin = false, go }) {
   const [rows, setRows] = useState([]), [error, setError] = useState(''), [loading, setLoading] = useState(true), [q, setQ] = useState('')
@@ -270,6 +281,14 @@ function Users({ notify }) {
   const storeName = (id) => stores.find(s => s._id === id)?.name || `가게 #${id}`
   const link = (id, storeId, mode) => api(`/api/admin/users/${id}/stores`, { method: 'POST', body: JSON.stringify({ store_id: storeId, mode }) })
   const setStatus = (id, status) => api(`/api/admin/users/${id}/approve`, { method: 'POST', body: JSON.stringify({ status }) })
+  async function resetPassword(u) {
+    if (!confirm(`${u.username} 계정의 비밀번호를 임시 비밀번호로 바꿀까요? 지금 비밀번호로는 더 이상 로그인할 수 없어요.`)) return
+    try {
+      const { temporaryPassword } = await api(`/api/admin/users/${u.id}/reset-password`, { method: 'POST' })
+      // prompt shows the value selectable, so the admin can copy it; it is not stored anywhere on this page.
+      prompt(`${u.username}의 임시 비밀번호예요. 복사해서 사장님께 전달하고, 로그인 후 비밀번호 변경을 안내해 주세요.`, temporaryPassword)
+    } catch (e) { notify(e.message) }
+  }
   async function run(task, message) { try { await task(); notify(message); load() } catch (e) { notify(e.message) } }
   function approve(u, form) {
     const d = new FormData(form), isNew = d.get('store_id') === 'new', picked = Number(d.get('store_id'))
@@ -285,7 +304,7 @@ function Users({ notify }) {
     }, isNew ? '새 가게를 만들어 연결하고 승인했어요.' : !picked ? '승인했어요.' : u.status === 'approved' ? '가게를 연결했어요.' : '가게를 연결하고 승인했어요.')
   }
   const shown = rows.filter(u => matches(q, u.username, u.intro, u.status, ...(links[u.id] || []).map(storeName)))
-  return <><PageTitle eyebrow="ADMIN / MEMBERS" title="회원 관리" text="가게를 연결해서 승인하면 사장님이 가게와 이벤트를 관리할 수 있어요." />{error ? <div className="empty error">{error}</div> : <><SearchBox value={q} onChange={setQ} placeholder="아이디, 소개, 상태, 연결된 가게로 검색" count={shown.length} /><div className="table-wrap"><table><thead><tr><th>아이디</th><th>소개</th><th>상태</th><th>가입일</th><th>연결된 가게</th><th>처리</th></tr></thead><tbody>{shown.map(u => <tr key={u.id}><td><b>{u.username}</b></td><td>{u.intro}</td><td><span className={`status ${u.status}`}>{u.status}</span></td><td className="nowrap">{date(u.created_at)}</td><td><div className="chips">{(links[u.id] || []).map(sid => <span className="chip" key={sid}>{storeName(sid)}<button type="button" aria-label={`${storeName(sid)} 연결 해제`} onClick={() => run(() => link(u.id, sid, 'remove'), '가게 연결을 해제했어요.')}>×</button></span>)}</div></td><td><form className="member-actions" onSubmit={e => e.preventDefault()}><select name="store_id" defaultValue="" aria-label="연결할 가게" onChange={e => setNewFor(e.target.value === 'new' ? u.id : null)}><option value="">가게 선택</option><option value="new">＋ 새 가게</option>{stores.filter(s => !links[u.id]?.includes(s._id)).map(s => <option key={s._id} value={s._id}>{s.name}</option>)}</select>{newFor === u.id && <div className="member-new"><select name="category" aria-label="분야">{categories.map(c => <option key={c}>{c}</option>)}</select><input name="name" placeholder="가게명" aria-label="가게명" maxLength="50" required /><input name="nickname" placeholder="운영자 / 별칭" aria-label="운영자 / 별칭" maxLength="50" required /></div>}<button type="button" className="button quiet small" onClick={e => approve(u, e.currentTarget.form)}>{u.status === 'approved' ? '가게 연결' : '승인'}</button><button type="button" className="button quiet small" onClick={() => run(() => setStatus(u.id, 'rejected'), '회원 상태를 변경했어요.')}>반려</button><button type="button" className="button quiet small" onClick={() => run(() => setStatus(u.id, 'suspended'), '회원 상태를 변경했어요.')}>정지</button><button type="button" className="button quiet small danger" onClick={() => confirm(`${u.username} 계정을 완전히 삭제할까요? 가게 연결도 함께 지워지고 되돌릴 수 없어요. 가게와 이벤트는 남아요.`) && run(() => api(`/api/admin/users/${u.id}`, { method: 'DELETE' }), '회원을 삭제했어요.')}>삭제</button></form></td></tr>)}</tbody></table></div></>}</>
+  return <><PageTitle eyebrow="ADMIN / MEMBERS" title="회원 관리" text="가게를 연결해서 승인하면 사장님이 가게와 이벤트를 관리할 수 있어요." />{error ? <div className="empty error">{error}</div> : <><SearchBox value={q} onChange={setQ} placeholder="아이디, 소개, 상태, 연결된 가게로 검색" count={shown.length} /><div className="table-wrap"><table><thead><tr><th>아이디</th><th>소개</th><th>상태</th><th>가입일</th><th>연결된 가게</th><th>처리</th></tr></thead><tbody>{shown.map(u => <tr key={u.id}><td><b>{u.username}</b></td><td>{u.intro}</td><td><span className={`status ${u.status}`}>{u.status}</span></td><td className="nowrap">{date(u.created_at)}</td><td><div className="chips">{(links[u.id] || []).map(sid => <span className="chip" key={sid}>{storeName(sid)}<button type="button" aria-label={`${storeName(sid)} 연결 해제`} onClick={() => run(() => link(u.id, sid, 'remove'), '가게 연결을 해제했어요.')}>×</button></span>)}</div></td><td><form className="member-actions" onSubmit={e => e.preventDefault()}><select name="store_id" defaultValue="" aria-label="연결할 가게" onChange={e => setNewFor(e.target.value === 'new' ? u.id : null)}><option value="">가게 선택</option><option value="new">＋ 새 가게</option>{stores.filter(s => !links[u.id]?.includes(s._id)).map(s => <option key={s._id} value={s._id}>{s.name}</option>)}</select>{newFor === u.id && <div className="member-new"><select name="category" aria-label="분야">{categories.map(c => <option key={c}>{c}</option>)}</select><input name="name" placeholder="가게명" aria-label="가게명" maxLength="50" required /><input name="nickname" placeholder="운영자 / 별칭" aria-label="운영자 / 별칭" maxLength="50" required /></div>}<button type="button" className="button quiet small" onClick={e => approve(u, e.currentTarget.form)}>{u.status === 'approved' ? '가게 연결' : '승인'}</button><button type="button" className="button quiet small" onClick={() => run(() => setStatus(u.id, 'rejected'), '회원 상태를 변경했어요.')}>반려</button><button type="button" className="button quiet small" onClick={() => run(() => setStatus(u.id, 'suspended'), '회원 상태를 변경했어요.')}>정지</button><button type="button" className="button quiet small" onClick={() => resetPassword(u)}>비번 초기화</button><button type="button" className="button quiet small danger" onClick={() => confirm(`${u.username} 계정을 완전히 삭제할까요? 가게 연결도 함께 지워지고 되돌릴 수 없어요. 가게와 이벤트는 남아요.`) && run(() => api(`/api/admin/users/${u.id}`, { method: 'DELETE' }), '회원을 삭제했어요.')}>삭제</button></form></td></tr>)}</tbody></table></div></>}</>
 }
 function StoreForm({ route, auth, go, notify }) {
   const id = route === '/store/new' ? null : route.split('/')[2]
