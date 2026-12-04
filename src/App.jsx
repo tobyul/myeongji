@@ -247,15 +247,15 @@ function Users({ notify }) {
   const [rows, setRows] = useState([]), [stores, setStores] = useState([]), [links, setLinks] = useState({}), [newFor, setNewFor] = useState(null), [error, setError] = useState('')
   const load = useCallback(async () => {
     try {
-      const users = await api('/api/admin/users/all')
+      // Stores reload too, so a store created at approval shows by name.
+      const [users, all] = await Promise.all([api('/api/admin/users/all'), api('/api/storesAll')])
       // shortcut: one request per member, fine for tens of members; add a joined list API if it grows to hundreds.
       const linked = await Promise.all(users.map(u => api(`/api/admin/users/${u.id}/stores`)))
-      setRows(users); setLinks(Object.fromEntries(users.map((u, i) => [u.id, linked[i]])))
+      setRows(users); setStores(all); setLinks(Object.fromEntries(users.map((u, i) => [u.id, linked[i]])))
     } catch (e) { setError(e.message) }
   }, [])
   // Block body: useEffect must not get a Promise back, React would call it as cleanup on unmount and crash.
   useEffect(() => { load() }, [load])
-  useEffect(() => { api('/api/storesAll').then(setStores).catch(e => setError(e.message)) }, [])
   const storeName = (id) => stores.find(s => s._id === id)?.name || `가게 #${id}`
   const link = (id, storeId, mode) => api(`/api/admin/users/${id}/stores`, { method: 'POST', body: JSON.stringify({ store_id: storeId, mode }) })
   const setStatus = (id, status) => api(`/api/admin/users/${id}/approve`, { method: 'POST', body: JSON.stringify({ status }) })
