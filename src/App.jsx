@@ -69,8 +69,9 @@ function App() {
     if (route === '/events') return <EventList admin go={go} />
     if (route === '/my-events') return <EventList go={go} />
     if (route === '/users') return <Users notify={notify} />
-    if (route === '/store/new' || route.startsWith('/store/')) return <StoreForm route={route} auth={auth} go={go} notify={notify} />
-    if (route === '/event/new' || route.startsWith('/event/')) return <EventForm route={route} auth={auth} go={go} notify={notify} />
+    // key={route}: a fresh form per record, since the inputs only read their default values once.
+    if (route === '/store/new' || route.startsWith('/store/')) return <StoreForm key={route} route={route} auth={auth} go={go} notify={notify} />
+    if (route === '/event/new' || route.startsWith('/event/')) return <EventForm key={route} route={route} auth={auth} go={go} notify={notify} />
     return <Home />
   }, [route, auth, go, notify])
 
