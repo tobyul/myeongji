@@ -15,10 +15,30 @@
 /* Equal card heights: every grid row takes the tallest card; names clamp to 2 lines. */
 .store-grid{grid-auto-rows:1fr}.store-card{align-self:stretch}.store-summary{height:100%}.store-title{flex:1;align-content:start}.store-title>b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 
-.nowrap{white-space:nowrap}.status.pending{color:var(--warm);background:color-mix(in srgb,var(--warm) 15%,transparent)}.status.suspended,.status.rejected{color:var(--muted);background:color-mix(in srgb,var(--muted) 13%,transparent)}.chips{display:flex;flex-wrap:wrap;gap:5px;min-width:150px}.chip{display:inline-flex;align-items:center;gap:2px;padding:3px 4px 3px 10px;border-radius:99px;background:var(--soft);color:var(--accent);font-size:11px;white-space:nowrap}.chip button{width:20px;height:20px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--muted);font-size:13px;line-height:1}.chip button:hover{background:var(--paper);color:#a44337}.member-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:530px}.member-actions select,.member-actions input{padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font-size:12px}.member-actions>select{width:150px}.member-actions .button{white-space:nowrap}.member-new{order:1;display:flex;flex-basis:100%;gap:6px}.member-new input{flex:1;min-width:0}
+.nowrap{white-space:nowrap}.chips{display:flex;flex-wrap:wrap;gap:5px;min-width:150px}.chip{display:inline-flex;align-items:center;gap:2px;padding:3px 4px 3px 10px;border-radius:99px;background:var(--soft);color:var(--accent);font-size:11px;white-space:nowrap}.chip button{width:20px;height:20px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--muted);font-size:13px;line-height:1}.chip button:hover{background:var(--paper);color:#a44337}.member-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:530px}.member-actions select,.member-actions input{padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font-size:12px}.member-actions>select{width:150px}.member-actions .button{white-space:nowrap}.member-new{order:1;display:flex;flex-basis:100%;gap:6px}.member-new input{flex:1;min-width:0}
 .notice-banner{width:100%;display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin-bottom:14px;padding:16px 20px;text-align:left;border:1px solid color-mix(in srgb,var(--warm) 45%,transparent);border-radius:13px;background:color-mix(in srgb,var(--warm) 12%,var(--paper));color:var(--ink)}.notice-banner b{font-size:14px}.notice-banner span{grid-column:1;font-size:12px;color:var(--muted)}.notice-banner i{grid-row:1/3;grid-column:2;align-self:center;font-style:normal;color:var(--warm)}
 .button.danger{color:#a44337}.button.danger:hover{border-color:#a44337}.form-actions .danger{margin-right:auto}
 .list-search{display:flex;align-items:center;gap:10px;margin-bottom:12px}.list-search input{width:min(100%,380px);padding:10px 13px;border:1px solid var(--line);border-radius:9px;background:var(--paper);color:var(--ink);font-size:12px;outline:none}.list-search input:focus{border-color:var(--accent)}.list-search small{font-size:11px;color:var(--muted)}
 .temp-pass{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--warm) 12%,transparent)}
 .temp-pass input{width:150px;font-family:ui-monospace,monospace;font-weight:700}
 .temp-pass small{flex-basis:100%;color:var(--muted)}
+/* Colored state badges: --tone drives text, dot and tint, so dark theme only swaps the tone. */
+.status{display:inline-flex;align-items:center;gap:5px;font-weight:700;white-space:nowrap}.status+.status{margin-left:5px}.status:is(.ok,.wait,.soon,.bad,.off)::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+.status.ok{--tone:#1f8a56}.status.wait{--tone:#c8680e}.status.soon{--tone:#2f6db5}.status.bad{--tone:#c23b2e}.status.off{--tone:#7a838d}
+.status.ok,.status.wait,.status.soon,.status.bad,.status.off{color:var(--tone);background:color-mix(in srgb,var(--tone) 14%,transparent)}
+[data-theme=dark] .status.ok{--tone:#6fd39f}[data-theme=dark] .status.wait{--tone:#f2a65a}[data-theme=dark] .status.soon{--tone:#82b4f0}[data-theme=dark] .status.bad{--tone:#f08a7f}[data-theme=dark] .status.off{--tone:#a3aeb8}
+.form-actions{flex-wrap:wrap}
+/* Phones and tablets: admin tables turn into cards (grid on wider screens), so nothing scrolls sideways; the member table needs ~1100px as a table. */
+@media(max-width:1100px){
+.table-wrap{overflow:visible;background:transparent;border:0;border-radius:0}
+.table-wrap table{min-width:0}.table-wrap thead{display:none}
+.table-wrap table,.table-wrap tr,.table-wrap td{display:block;width:100%}.table-wrap tbody{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.table-wrap tr{padding:12px 14px;background:var(--paper);border:1px solid var(--line);border-radius:12px}
+.table-wrap td{padding:4px 0;border:0}.table-wrap td b{font-size:14px}
+.table-wrap td[data-label]{display:flex;align-items:baseline;gap:10px}
+.table-wrap td[data-label]::before{content:attr(data-label);flex:0 0 66px;font-size:10px;font-weight:700;color:var(--muted)}
+.table-wrap td.row-actions{margin-top:8px;padding-top:10px;border-top:1px solid var(--line)}
+.member-actions{min-width:0}.member-actions>select{flex:1 1 100%;width:auto}
+.member-new{flex-wrap:wrap}.member-new>*{flex:1 1 100%}
+.chips{min-width:0}
+}
